@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { asyncStorageAdapter, emptyDB, type Storage } from './storage/Storage';
-import type { Base, DB, Habit, HabitKind, HabitLog, MoodLog, SleepLog } from './types';
+import type { Answer, Base, DayEntry, DB, Habit, HabitKind, HabitLog, MoodLog, SleepLog } from './types';
 
 // Repository sloj: ekrani zovu samo ove funkcije, nikad storage izravno.
 const storage: Storage = asyncStorageAdapter;
@@ -57,7 +57,7 @@ export const sleep = {
         db.sleepLogs,
         (l) => l.date === date,
         patch,
-        () => ({ ...base(), date, hours: 0, quality: 0, ...patch }),
+        () => ({ ...base(), date, hours: 0, quality: null, ...patch }),
       ),
     }),
 };
@@ -70,7 +70,20 @@ export const mood = {
         db.moodLogs,
         (l) => l.date === date,
         patch,
-        () => ({ ...base(), date, mood: 0, energy: 0, ...patch }),
+        () => ({ ...base(), date, mood: null, energy: null, ...patch }),
+      ),
+    }),
+};
+
+export const entries = {
+  save: (date: string, answers: Record<string, Answer>) =>
+    commit({
+      ...db,
+      entries: upsert<DayEntry>(
+        db.entries,
+        (e) => e.date === date,
+        { answers },
+        () => ({ ...base(), date, answers }),
       ),
     }),
 };

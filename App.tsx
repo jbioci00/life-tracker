@@ -1,151 +1,160 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as repo from './src/db';
-import { daysBack, localDay } from './src/date';
-import type { DB, HabitKind } from './src/types';
+import { daysBack, greeting, localDay, longDate } from './src/date';
+import { tap } from './src/haptics';
+import Checkin from './src/Checkin';
+import Summary from './src/Summary';
+import { QUESTIONS, sleepHours } from './src/questions';
+import { C, Card, s, sectionColor } from './src/ui';
+import type { Answer, DayEntry, DB } from './src/types';
 
-const C = {
-  bg: '#F2F4F6',
-  card: '#FFFFFF',
-  ink: '#1B2733',
-  mute: '#6B7885',
-  line: '#DDE2E7',
-  accent: '#1F6F8B',
-  good: '#2F7D55',
-  bad: '#B5482F',
-};
-
-type Act = (p: Promise<DB>) => void;
 const alive = <T extends { deletedAt: string | null }>(l: T[]) => l.filter((x) => !x.deletedAt);
+const num = (v: Answer | undefined) => (typeof v === 'number' ? v : null);
 
-function Scale({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  return (
-    <View style={s.row}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable key={n} onPress={() => onChange(n)} style={[s.pill, value === n && s.pillOn]}>
-          <Text style={[s.pillTxt, value === n && s.pillTxtOn]}>{n}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+// Broj uzastopnih dana s unosom (ako danas još nema unosa, broji od jučer)
+function streak(entries: DayEntry[]): number {
+  const have = new Set(alive(entries).map((e) => e.date));
+  const d = new Date();
+  if (!have.has(localDay(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (have.has(localDay(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
 }
 
-function Stepper({ value, onChange, step = 1, min = 0, max = 99 }: {
-  value: number; onChange: (n: number) => void; step?: number; min?: number; max?: number;
-}) {
-  return (
-    <View style={s.row}>
-      <Pressable style={s.step} onPress={() => onChange(Math.max(min, value - step))}><Text style={s.stepTxt}>−</Text></Pressable>
-      <Text style={s.stepVal}>{value}</Text>
-      <Pressable style={s.step} onPress={() => onChange(Math.min(max, value + step))}><Text style={s.stepTxt}>+</Text></Pressable>
-    </View>
-  );
-}
+const METERS = [
+  { label: 'Odmor', id: 'rested', section: 'Spavanje' },
+  { label: 'Raspoloženje', id: 'mood', section: 'Psiha' },
+  { label: 'Stres', id: 'stress', section: 'Psiha' },
+  { label: 'Umor', id: 'fatigue', section: 'Tijelo' },
+  { label: 'Fokus', id: 'focus', section: 'Psiha' },
+];
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={s.card}>
-      <Text style={s.cardTitle}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-function Today({ db, act }: { db: DB; act: Act }) {
+function Today({ db, setDb }: { db: DB; setDb: (d: DB) => void }) {
   const today = localDay();
-  const mood = alive(db.moodLogs).find((l) => l.date === today);
-  const sleep = alive(db.sleepLogs).find((l) => l.date === today);
-  const habits = alive(db.habits);
-  const logOf = (id: string) => alive(db.habitLogs).find((l) => l.habitId === id && l.date === today)?.value ?? 0;
-  const [name, setName] = useState('');
+  const entry = alive(db.entries).find((e) => e.date === today);
+  const [checking, setChecking] = useState(false);
 
-  const add = (kind: HabitKind) => {
-    const n = name.trim();
-    if (!n) return;
-    act(repo.habits.create(n, kind));
-    setName('');
-  };
+  if (checking) {
+    return (
+      <Checkin
+        initial={entry?.answers ?? {}}
+        onCancel={() => setChecking(false)}
+        onSave={(answers) => repo.entries.save(today, answers).then((d) => { setDb(d); setChecking(false); })}
+      />
+    );
+  }
+
+  const a = entry?.answers;
+  const hours = a ? sleepHours(a.sleep_asleep, a.sleep_wake) : null;
+  const n = streak(db.entries);
 
   return (
     <>
-      <Card title="Raspoloženje">
-        <Text style={s.label}>Kako se osjećaš (1 loše, 5 odlično)</Text>
-        <Scale value={mood?.mood ?? 0} onChange={(n) => act(repo.mood.set(today, { mood: n }))} />
-        <Text style={s.label}>Energija</Text>
-        <Scale value={mood?.energy ?? 0} onChange={(n) => act(repo.mood.set(today, { energy: n }))} />
-      </Card>
+      <View style={st.hero}>
+        <Text style={st.date}>{longDate(today)}</Text>
+        <Text style={st.greet}>{greeting()}</Text>
+        {n > 0 && (
+          <View style={st.chip}>
+            <Text style={st.chipTxt}>{n} {n === 1 ? 'dan' : 'dana'} zaredom</Text>
+          </View>
+        )}
+      </View>
 
-      <Card title="San (sinoć)">
-        <Text style={s.label}>Sati sna</Text>
-        <Stepper value={sleep?.hours ?? 0} step={0.5} max={14} onChange={(n) => act(repo.sleep.set(today, { hours: n }))} />
-        <Text style={s.label}>Kvaliteta sna</Text>
-        <Scale value={sleep?.quality ?? 0} onChange={(n) => act(repo.sleep.set(today, { quality: n }))} />
-      </Card>
-
-      <Card title="Navike">
-        {habits.length === 0 && <Text style={s.mute}>Još nema navika. Dodaj prvu ispod.</Text>}
-        {habits.map((h) => {
-          const v = logOf(h.id);
-          return (
-            <View key={h.id} style={s.habit}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.habitName}>{h.name}</Text>
-                <Text style={{ color: h.kind === 'good' ? C.good : C.bad, fontSize: 12 }}>
-                  {h.kind === 'good' ? 'dobra navika' : 'loša navika'}
-                </Text>
+      {!a ? (
+        <Card>
+          <Text style={st.big}>Kako je prošao dan?</Text>
+          <Text style={s.mute}>{QUESTIONS.length} pitanja, jedno po jedno. Samo biraš odgovor.</Text>
+          <Pressable style={[s.btn, { backgroundColor: C.accent, marginTop: 20, flex: 0 }]} onPress={() => { tap(); setChecking(true); }}>
+            <Text style={s.btnTxt}>Započni unos</Text>
+          </Pressable>
+        </Card>
+      ) : (
+        <Card>
+          <View style={st.sleepRow}>
+            <Text style={[st.bigNum, { color: sectionColor('Spavanje') }]}>{hours !== null ? `${hours} h` : '–'}</Text>
+            <Text style={s.mute}>sna</Text>
+          </View>
+          {METERS.map((m) => {
+            const v = num(a[m.id]);
+            const color = sectionColor(m.section);
+            return (
+              <View key={m.id} style={st.meter}>
+                <Text style={st.meterLabel}>{m.label}</Text>
+                <View style={st.track}><View style={{ height: 10, borderRadius: 5, width: `${(v ?? 0) * 10}%`, backgroundColor: color }} /></View>
+                <Text style={st.meterVal}>{v ?? '–'}</Text>
               </View>
-              {h.kind === 'good' ? (
-                <Pressable
-                  onPress={() => act(repo.habitLogs.set(h.id, today, v ? 0 : 1))}
-                  style={[s.check, v ? { backgroundColor: C.good, borderColor: C.good } : null]}>
-                  <Text style={{ color: v ? '#fff' : C.mute, fontWeight: '700' }}>{v ? '✓' : ''}</Text>
-                </Pressable>
-              ) : (
-                <Stepper value={v} onChange={(n) => act(repo.habitLogs.set(h.id, today, n))} />
-              )}
-              <Pressable onPress={() => act(repo.habits.remove(h.id))} style={{ paddingLeft: 12 }}>
-                <Text style={{ color: C.mute }}>✕</Text>
-              </Pressable>
-            </View>
-          );
-        })}
-        <View style={[s.row, { marginTop: 12 }]}>
-          <TextInput value={name} onChangeText={setName} placeholder="Nova navika (npr. Šetnja, Kava)" placeholderTextColor={C.mute} style={s.input} />
-        </View>
-        <View style={[s.row, { marginTop: 8 }]}>
-          <Pressable style={[s.btn, { backgroundColor: C.good }]} onPress={() => add('good')}><Text style={s.btnTxt}>Dodaj dobru</Text></Pressable>
-          <Pressable style={[s.btn, { backgroundColor: C.bad }]} onPress={() => add('bad')}><Text style={s.btnTxt}>Dodaj lošu</Text></Pressable>
-        </View>
-      </Card>
+            );
+          })}
+          <Pressable style={[s.btn, f2.ghost, { marginTop: 18, flex: 0 }]} onPress={() => { tap(); setChecking(true); }}>
+            <Text style={f2.ghostTxt}>Uredi unos</Text>
+          </Pressable>
+        </Card>
+      )}
     </>
   );
 }
 
-function History({ db }: { db: DB }) {
-  const habits = alive(db.habits);
-  const good = habits.filter((h) => h.kind === 'good');
-  const bad = habits.filter((h) => h.kind === 'bad');
+// 14 stupaca, najstariji lijevo. Dodir na stupac odabire dan.
+function MiniBars({ label, unit = '', color, max, days, values, sel, onSel }: {
+  label: string; unit?: string; color: string; max: number; days: string[];
+  values: (number | null)[]; sel: string; onSel: (d: string) => void;
+}) {
+  const si = days.indexOf(sel);
+  const sv = si >= 0 ? values[si] : null;
   return (
-    <Card title="Zadnjih 14 dana">
-      {daysBack(14).map((d) => {
-        const m = alive(db.moodLogs).find((l) => l.date === d);
-        const sl = alive(db.sleepLogs).find((l) => l.date === d);
-        const logs = alive(db.habitLogs).filter((l) => l.date === d);
-        const goodDone = good.filter((h) => logs.some((l) => l.habitId === h.id && l.value > 0)).length;
-        const badCount = bad.reduce((sum, h) => sum + (logs.find((l) => l.habitId === h.id)?.value ?? 0), 0);
-        return (
-          <View key={d} style={s.hist}>
-            <Text style={s.histDate}>{d.slice(5)}</Text>
-            <Text style={s.histCell}>raspoloženje {m?.mood || '–'}</Text>
-            <Text style={s.histCell}>san {sl?.hours ? `${sl.hours}h` : '–'}{sl?.quality ? ` (${sl.quality}/5)` : ''}</Text>
-            <Text style={s.histCell}>dobre {goodDone}/{good.length}</Text>
-            <Text style={s.histCell}>loše {badCount}</Text>
-          </View>
-        );
-      })}
-    </Card>
+    <View style={{ marginBottom: 20 }}>
+      <View style={st.chartHead}>
+        <Text style={st.chartLabel}>{label}</Text>
+        <Text style={[st.chartVal, { color }]}>{sv !== null ? `${sv}${unit}` : '–'}</Text>
+      </View>
+      <View style={st.bars}>
+        {days.map((d, i) => {
+          const v = values[i];
+          const on = d === sel;
+          return (
+            <Pressable key={d} onPress={() => { tap(); onSel(d); }} style={st.col}>
+              {v === null ? (
+                <View style={[st.dot, on && { backgroundColor: C.mute }]} />
+              ) : (
+                <View style={{ width: '100%', borderRadius: 5, height: `${Math.max(6, Math.min(100, (v / max) * 100))}%`, backgroundColor: on ? color : color + '66' }} />
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function History({ db }: { db: DB }) {
+  const days = daysBack(14).reverse();
+  const list = alive(db.entries);
+  const answersOf = (d: string) => list.find((e) => e.date === d)?.answers;
+  const [sel, setSel] = useState(localDay());
+  const series = (get: (a: Record<string, Answer>) => number | null) =>
+    days.map((d) => { const a = answersOf(d); return a ? get(a) : null; });
+
+  const charts = [
+    { label: 'Sati sna', unit: ' h', color: sectionColor('Spavanje'), max: 10, values: series((a) => sleepHours(a.sleep_asleep, a.sleep_wake)) },
+    { label: 'Raspoloženje', unit: '', color: sectionColor('Psiha'), max: 10, values: series((a) => num(a.mood)) },
+    { label: 'Stres', unit: '', color: '#7A3FB0', max: 10, values: series((a) => num(a.stress)) },
+    { label: 'Umor', unit: '', color: sectionColor('Tijelo'), max: 10, values: series((a) => num(a.fatigue)) },
+  ];
+  const selAnswers = answersOf(sel);
+
+  return (
+    <>
+      <Card title="Zadnjih 14 dana">
+        {charts.map((c) => <MiniBars key={c.label} {...c} days={days} sel={sel} onSel={setSel} />)}
+        <Text style={s.mute}>Dodirni stupac da vidiš taj dan.</Text>
+      </Card>
+      <Card title={longDate(sel)}>
+        {selAnswers ? <Summary answers={selAnswers} /> : <Text style={s.mute}>Nema unosa za taj dan.</Text>}
+      </Card>
+    </>
   );
 }
 
@@ -153,22 +162,21 @@ export default function App() {
   const [db, setDb] = useState<DB | null>(null);
   const [tab, setTab] = useState<'today' | 'history'>('today');
   useEffect(() => { repo.init().then(setDb); }, []);
-  const act: Act = (p) => { p.then(setDb); };
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={s.screen}>
+      <SafeAreaView style={st.screen}>
         <StatusBar style="dark" />
-        <View style={s.tabs}>
+        <View style={st.tabs}>
           {(['today', 'history'] as const).map((t) => (
-            <Pressable key={t} onPress={() => setTab(t)} style={[s.tab, tab === t && s.tabOn]}>
-              <Text style={[s.tabTxt, tab === t && { color: C.accent }]}>{t === 'today' ? 'Danas' : 'Povijest'}</Text>
+            <Pressable key={t} onPress={() => { tap(); setTab(t); }} style={[st.tab, tab === t && st.tabOn]}>
+              <Text style={[st.tabTxt, tab === t && { color: C.accent }]}>{t === 'today' ? 'Danas' : 'Povijest'}</Text>
             </Pressable>
           ))}
         </View>
         <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ width: '100%', maxWidth: 720 }}>
-            {!db ? <Text style={s.mute}>Učitavanje…</Text> : tab === 'today' ? <Today db={db} act={act} /> : <History db={db} />}
+            {!db ? <Text style={s.mute}>Učitavanje…</Text> : tab === 'today' ? <Today db={db} setDb={setDb} /> : <History db={db} />}
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -176,31 +184,33 @@ export default function App() {
   );
 }
 
-const s = StyleSheet.create({
+const f2 = StyleSheet.create({
+  ghost: { backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line },
+  ghostTxt: { color: C.ink, fontWeight: '700', fontSize: 16 },
+});
+
+const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   tabs: { flexDirection: 'row', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.card },
   tab: { paddingVertical: 14, paddingHorizontal: 28, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: C.accent },
   tabTxt: { fontSize: 16, fontWeight: '600', color: C.mute },
-  card: { backgroundColor: C.card, borderRadius: 14, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: C.line },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: C.ink, marginBottom: 10 },
-  label: { fontSize: 14, color: C.mute, marginTop: 10, marginBottom: 6 },
-  mute: { color: C.mute },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pill: { flex: 1, maxWidth: 64, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: C.line, alignItems: 'center' },
-  pillOn: { backgroundColor: C.accent, borderColor: C.accent },
-  pillTxt: { fontSize: 16, fontWeight: '600', color: C.ink },
-  pillTxtOn: { color: '#fff' },
-  step: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  stepTxt: { fontSize: 20, color: C.ink },
-  stepVal: { minWidth: 36, textAlign: 'center', fontSize: 18, fontWeight: '700', color: C.ink },
-  habit: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line },
-  habitName: { fontSize: 16, color: C.ink, fontWeight: '600' },
-  check: { width: 40, height: 40, borderRadius: 10, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, fontSize: 16, color: C.ink },
-  btn: { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  btnTxt: { color: '#fff', fontWeight: '700' },
-  hist: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line },
-  histDate: { width: 52, fontWeight: '700', color: C.ink },
-  histCell: { color: C.mute, fontSize: 13 },
+  hero: { paddingVertical: 20, paddingHorizontal: 4 },
+  date: { fontSize: 15, color: C.mute, marginBottom: 4 },
+  greet: { fontSize: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.8 },
+  chip: { alignSelf: 'flex-start', marginTop: 12, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: C.accent + '1F' },
+  chipTxt: { color: C.accent, fontWeight: '700', fontSize: 14 },
+  big: { fontSize: 26, fontWeight: '800', color: C.ink, letterSpacing: -0.4, marginBottom: 8 },
+  sleepRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 16 },
+  bigNum: { fontSize: 44, fontWeight: '800', letterSpacing: -1 },
+  meter: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7 },
+  meterLabel: { width: 100, color: C.ink, fontSize: 15, fontWeight: '600' },
+  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: C.line, overflow: 'hidden' },
+  meterVal: { width: 24, textAlign: 'right', color: C.ink, fontWeight: '700', fontSize: 15 },
+  chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
+  chartLabel: { color: C.ink, fontWeight: '700', fontSize: 15 },
+  chartVal: { fontWeight: '800', fontSize: 18 },
+  bars: { flexDirection: 'row', height: 72, gap: 4, alignItems: 'flex-end' },
+  col: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center' },
+  dot: { width: '100%', height: 3, borderRadius: 2, backgroundColor: C.line },
 });
