@@ -12,10 +12,6 @@ const KEY = 'tracker-db-v1';
 
 export const emptyDB = (): DB => ({
   version: 5,
-  habits: [],
-  habitLogs: [],
-  sleepLogs: [],
-  moodLogs: [],
   entries: [],
 });
 

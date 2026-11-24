@@ -23,6 +23,7 @@ export const QUESTIONS: Question[] = [
   { id: 'workout', section: 'Body', label: 'Workout', text: 'How was your workout today?', type: 'scale', hint: '1 poor, 10 great. Skip if it was a rest day.' },
   { id: 'walk', section: 'Body', label: 'Walking', text: 'How much did you walk today?', type: 'scale', hint: '1 barely at all, 10 a lot' },
   { id: 'water', section: 'Body', label: 'Water', text: 'How much water did you drink?', type: 'scale', hint: '1 very little, 10 more than enough' },
+    { id: 'outside', section: 'Body', label: 'Outside', text: 'How much time did you spend outside in daylight?', type: 'scale', hint: '1 none, 10 a lot' },
   { id: 'food', section: 'Body', label: 'Food', text: 'How was your eating today?', type: 'scale', hint: '1 very poor, 10 excellent' },
   { id: 'energy', section: 'Body', label: 'Energy', text: 'How energetic were you today?', type: 'scale', hint: '1 completely drained, 10 full of energy' },
 
@@ -30,8 +31,11 @@ export const QUESTIONS: Question[] = [
   { id: 'calm', section: 'Mind', label: 'Calm', text: 'How calm were you today?', type: 'scale', hint: '1 extremely stressed, 10 completely calm' },
   { id: 'focus', section: 'Mind', label: 'Focus and motivation', text: 'How focused and motivated were you?', type: 'scale', hint: '1 not at all, 10 very' },
   { id: 'social', section: 'Mind', label: 'Social', text: 'How much time did you spend with people?', type: 'scale', hint: '1 none, 10 a lot' },
+  { id: 'relax', section: 'Mind', label: 'Relaxation', text: 'Did you make time to relax or meditate?', type: 'scale', hint: '1 not at all, 10 plenty' },
+  { id: 'grateful', section: 'Mind', label: 'Gratitude', text: 'How grateful did you feel today?', type: 'scale', hint: '1 not at all, 10 very' },
 
   { id: 'alcohol', section: 'Habits', label: 'Alcohol', text: 'How many alcoholic drinks did you have?', type: 'count' },
+  { id: 'caffeine', section: 'Habits', label: 'Caffeine', text: 'How many coffees or energy drinks did you have?', type: 'count' },
   { id: 'nicotine', section: 'Habits', label: 'Nicotine', text: 'How in control were you with nicotine today?', type: 'scale', hint: '1 used far more than I wanted, 10 fully in control (or none at all)' },
   { id: 'phone', section: 'Habits', label: 'Phone', text: 'How did your phone use go today?', type: 'scale', hint: '1 way too much screen time, 10 great' },
   { id: 'work', section: 'Habits', label: 'Work', text: 'How did work go?', type: 'scale', hint: '1 very badly, 10 great' },
