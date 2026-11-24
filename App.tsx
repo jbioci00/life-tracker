@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as repo from './src/db';
@@ -7,7 +7,8 @@ import { daysBack, greeting, localDay, longDate } from './src/date';
 import { tap } from './src/haptics';
 import Checkin from './src/Checkin';
 import Summary from './src/Summary';
-import { QUESTIONS, sleepHours } from './src/questions';
+import { sleepHours } from './src/questions';
+import Dashboard from './src/Dashboard';
 import { C, Card, s, scaleColor, sectionColor } from './src/ui';
 import type { Answer, DayEntry, DB } from './src/types';
 
@@ -24,34 +25,9 @@ function streak(entries: DayEntry[]): number {
   return n;
 }
 
-// invert: visoka vrijednost je loša, pa je crvena
-const METERS = [
-  { label: 'Rested', id: 'rested', invert: false },
-  { label: 'Mood', id: 'mood', invert: false },
-  { label: 'Stress', id: 'stress', invert: true },
-  { label: 'Tiredness', id: 'fatigue', invert: true },
-  { label: 'Focus', id: 'focus', invert: false },
-];
-
-function Today({ db, setDb }: { db: DB; setDb: (d: DB) => void }) {
+function Today({ db, onEdit }: { db: DB; onEdit: (d: string) => void }) {
   const today = localDay();
-  const entry = alive(db.entries).find((e) => e.date === today);
-  const [checking, setChecking] = useState(false);
-
-  if (checking) {
-    return (
-      <Checkin
-        initial={entry?.answers ?? {}}
-        onCancel={() => setChecking(false)}
-        onSave={(answers) => repo.entries.save(today, answers).then((d) => { setDb(d); setChecking(false); })}
-      />
-    );
-  }
-
-  const a = entry?.answers;
-  const hours = a ? sleepHours(a.sleep_asleep, a.sleep_wake) : null;
   const n = streak(db.entries);
-
   return (
     <>
       <View style={st.hero}>
@@ -63,37 +39,7 @@ function Today({ db, setDb }: { db: DB; setDb: (d: DB) => void }) {
           </View>
         )}
       </View>
-
-      {!a ? (
-        <Card>
-          <Text style={st.big}>How was your day?</Text>
-          <Text style={s.mute}>{QUESTIONS.length} questions, one at a time. Just pick an answer.</Text>
-          <Pressable style={[s.btn, { backgroundColor: C.accent, marginTop: 20, flex: 0 }]} onPress={() => { tap(); setChecking(true); }}>
-            <Text style={s.btnTxt}>Start check-in</Text>
-          </Pressable>
-        </Card>
-      ) : (
-        <Card>
-          <View style={st.sleepRow}>
-            <Text style={[st.bigNum, { color: sectionColor('Sleep') }]}>{hours !== null ? `${hours} h` : '–'}</Text>
-            <Text style={s.mute}>slept</Text>
-          </View>
-          {METERS.map((m) => {
-            const v = num(a[m.id]);
-            const color = v !== null ? scaleColor(v, m.invert) : C.line;
-            return (
-              <View key={m.id} style={st.meter}>
-                <Text style={st.meterLabel}>{m.label}</Text>
-                <View style={st.track}><View style={{ height: 10, borderRadius: 5, width: `${(v ?? 0) * 10}%`, backgroundColor: color }} /></View>
-                <Text style={st.meterVal}>{v ?? '–'}</Text>
-              </View>
-            );
-          })}
-          <Pressable style={[s.btn, f2.ghost, { marginTop: 18, flex: 0 }]} onPress={() => { tap(); setChecking(true); }}>
-            <Text style={f2.ghostTxt}>Edit entry</Text>
-          </Pressable>
-        </Card>
-      )}
+      <Dashboard db={db} onEdit={onEdit} />
     </>
   );
 }
@@ -130,7 +76,7 @@ function MiniBars({ label, unit = '', colorOf, max, days, values, sel, onSel }: 
   );
 }
 
-function History({ db }: { db: DB }) {
+function History({ db, onEdit }: { db: DB; onEdit: (d: string) => void }) {
   const days = daysBack(14).reverse();
   const list = alive(db.entries);
   const answersOf = (d: string) => list.find((e) => e.date === d)?.answers;
@@ -141,8 +87,8 @@ function History({ db }: { db: DB }) {
   const charts = [
     { label: 'Hours of sleep', unit: ' h', colorOf: () => sectionColor('Sleep'), max: 10, values: series((a) => sleepHours(a.sleep_asleep, a.sleep_wake)) },
     { label: 'Mood', unit: '', colorOf: (v: number) => scaleColor(v), max: 10, values: series((a) => num(a.mood)) },
-    { label: 'Stress', unit: '', colorOf: (v: number) => scaleColor(v, true), max: 10, values: series((a) => num(a.stress)) },
-    { label: 'Tiredness', unit: '', colorOf: (v: number) => scaleColor(v, true), max: 10, values: series((a) => num(a.fatigue)) },
+    { label: 'Calm', unit: '', colorOf: (v: number) => scaleColor(v), max: 10, values: series((a) => num(a.calm)) },
+    { label: 'Energy', unit: '', colorOf: (v: number) => scaleColor(v), max: 10, values: series((a) => num(a.energy)) },
   ];
   const selAnswers = answersOf(sel);
 
@@ -154,6 +100,15 @@ function History({ db }: { db: DB }) {
       </Card>
       <Card title={longDate(sel)}>
         {selAnswers ? <Summary answers={selAnswers} /> : <Text style={s.mute}>No entry for that day.</Text>}
+        <Pressable style={[s.btn, f2.ghost, { marginTop: 16, flex: 0 }]} onPress={() => { tap(); onEdit(sel); }}>
+          <Text style={f2.ghostTxt}>{selAnswers ? 'Edit this day' : 'Fill in this day'}</Text>
+        </Pressable>
+      </Card>
+      <Card title="Backup">
+        <Text style={[s.mute, { marginBottom: 12 }]}>Export all your data as JSON and save it somewhere safe.</Text>
+        <Pressable style={[s.btn, f2.ghost, { flex: 0 }]} onPress={() => { tap(); Share.share({ message: repo.exportJSON() }).catch(() => {}); }}>
+          <Text style={f2.ghostTxt}>Export data</Text>
+        </Pressable>
       </Card>
     </>
   );
@@ -162,6 +117,7 @@ function History({ db }: { db: DB }) {
 export default function App() {
   const [db, setDb] = useState<DB | null>(null);
   const [tab, setTab] = useState<'today' | 'history'>('today');
+  const [editDay, setEditDay] = useState<string | null>(null);
   useEffect(() => { repo.init().then(setDb); }, []);
 
   return (
@@ -170,14 +126,21 @@ export default function App() {
         <StatusBar style="dark" />
         <View style={st.tabs}>
           {(['today', 'history'] as const).map((t) => (
-            <Pressable key={t} onPress={() => { tap(); setTab(t); }} style={[st.tab, tab === t && st.tabOn]}>
+            <Pressable key={t} onPress={() => { tap(); setEditDay(null); setTab(t); }} style={[st.tab, tab === t && st.tabOn]}>
               <Text style={[st.tabTxt, tab === t && { color: C.accent }]}>{t === 'today' ? 'Today' : 'History'}</Text>
             </Pressable>
           ))}
         </View>
         <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ width: '100%', maxWidth: 720 }}>
-            {!db ? <Text style={s.mute}>Loading…</Text> : tab === 'today' ? <Today db={db} setDb={setDb} /> : <History db={db} />}
+            {!db ? <Text style={s.mute}>Loading…</Text> : editDay ? (
+              <Checkin
+                key={editDay}
+                initial={alive(db.entries).find((e) => e.date === editDay)?.answers ?? {}}
+                onCancel={() => setEditDay(null)}
+                onSave={(answers) => repo.entries.save(editDay, answers).then((d) => { setDb(d); setEditDay(null); })}
+              />
+            ) : tab === 'today' ? <Today db={db} onEdit={setEditDay} /> : <History db={db} onEdit={setEditDay} />}
           </View>
         </ScrollView>
       </SafeAreaView>

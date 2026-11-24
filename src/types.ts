@@ -18,7 +18,7 @@ export type Answer = number | string | boolean | null;
 export type DayEntry = Base & { date: string; answers: Record<string, Answer> };
 
 export type DB = {
-  version: 4;
+  version: 5;
   habits: Habit[];
   habitLogs: HabitLog[];
   sleepLogs: SleepLog[];

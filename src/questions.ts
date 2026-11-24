@@ -20,15 +20,14 @@ export const QUESTIONS: Question[] = [
   { id: 'sleep_wake', section: 'Sleep', label: 'Woke up', text: 'What time did you wake up?', type: 'time', defaultTime: '07:00' },
   { id: 'rested', section: 'Sleep', label: 'Rested', text: 'How rested did you feel when you woke up?', type: 'scale', hint: '1 exhausted, 10 fully rested' },
 
-  { id: 'gym', section: 'Body', label: 'Gym', text: 'Did you go to the gym?', type: 'yesno' },
+  { id: 'workout', section: 'Body', label: 'Workout', text: 'How was your workout today?', type: 'scale', hint: '1 poor, 10 great. Skip if it was a rest day.' },
   { id: 'walk', section: 'Body', label: 'Walking', text: 'How much did you walk today?', type: 'scale', hint: '1 barely at all, 10 a lot' },
-  { id: 'run', section: 'Body', label: 'Running', text: 'Did you go for a run?', type: 'yesno' },
   { id: 'water', section: 'Body', label: 'Water', text: 'How much water did you drink?', type: 'scale', hint: '1 very little, 10 more than enough' },
   { id: 'food', section: 'Body', label: 'Food', text: 'How was your eating today?', type: 'scale', hint: '1 very poor, 10 excellent' },
-  { id: 'fatigue', section: 'Body', label: 'Tiredness', text: 'How tired are you?', type: 'scale', hint: '1 not at all, 10 completely drained', invert: true },
+  { id: 'energy', section: 'Body', label: 'Energy', text: 'How energetic were you today?', type: 'scale', hint: '1 completely drained, 10 full of energy' },
 
   { id: 'mood', section: 'Mind', label: 'Mood', text: 'How are you feeling?', type: 'scale', hint: '1 very bad, 10 great' },
-  { id: 'stress', section: 'Mind', label: 'Stress', text: 'How stressed are you?', type: 'scale', hint: '1 not at all, 10 extremely', invert: true },
+  { id: 'calm', section: 'Mind', label: 'Calm', text: 'How calm were you today?', type: 'scale', hint: '1 extremely stressed, 10 completely calm' },
   { id: 'focus', section: 'Mind', label: 'Focus and motivation', text: 'How focused and motivated were you?', type: 'scale', hint: '1 not at all, 10 very' },
   { id: 'social', section: 'Mind', label: 'Social', text: 'How much time did you spend with people?', type: 'scale', hint: '1 none, 10 a lot' },
 

@@ -11,7 +11,7 @@ export interface Storage {
 const KEY = 'tracker-db-v1';
 
 export const emptyDB = (): DB => ({
-  version: 4,
+  version: 5,
   habits: [],
   habitLogs: [],
   sleepLogs: [],
@@ -23,6 +23,7 @@ export const emptyDB = (): DB => ({
 // v2: ljestvica 0-10 (null = nije uneseno)
 // v3: ljestvica 1-10 (null = nije uneseno)
 // v4: dodani dnevni unosi (entries) temeljeni na pitanjima
+// v5: stress/fatigue -> calm/energy (10 = uvijek dobro)
 function migrate(raw: any): DB {
   let db = raw;
   if (db.version === 1) {
@@ -44,7 +45,22 @@ function migrate(raw: any): DB {
     };
   }
   if (db.version === 3) {
-    db = { ...db, version: 4, entries: [] };
+    db = { ...db, version: 5, entries: [] };
+  }
+  if (db.version === 4) {
+    // v5: stres/umor okrenuti u calm/energy (10 = dobro)
+    const flip = (v: any) => (typeof v === 'number' ? 11 - v : v);
+    db = {
+      ...db,
+      version: 5,
+      entries: db.entries.map((e: any) => {
+        const { stress, fatigue, ...rest } = e.answers;
+        const out = { ...rest };
+        if (stress !== undefined) out.calm = flip(stress);
+        if (fatigue !== undefined) out.energy = flip(fatigue);
+        return { ...e, answers: out };
+      }),
+    };
   }
   return db as DB;
 }
