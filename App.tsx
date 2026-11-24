@@ -8,7 +8,7 @@ import { tap } from './src/haptics';
 import Checkin from './src/Checkin';
 import Summary from './src/Summary';
 import { QUESTIONS, sleepHours } from './src/questions';
-import { C, Card, s, sectionColor } from './src/ui';
+import { C, Card, s, scaleColor, sectionColor } from './src/ui';
 import type { Answer, DayEntry, DB } from './src/types';
 
 const alive = <T extends { deletedAt: string | null }>(l: T[]) => l.filter((x) => !x.deletedAt);
@@ -24,12 +24,13 @@ function streak(entries: DayEntry[]): number {
   return n;
 }
 
+// invert: visoka vrijednost je loša, pa je crvena
 const METERS = [
-  { label: 'Odmor', id: 'rested', section: 'Spavanje' },
-  { label: 'Raspoloženje', id: 'mood', section: 'Psiha' },
-  { label: 'Stres', id: 'stress', section: 'Psiha' },
-  { label: 'Umor', id: 'fatigue', section: 'Tijelo' },
-  { label: 'Fokus', id: 'focus', section: 'Psiha' },
+  { label: 'Rested', id: 'rested', invert: false },
+  { label: 'Mood', id: 'mood', invert: false },
+  { label: 'Stress', id: 'stress', invert: true },
+  { label: 'Tiredness', id: 'fatigue', invert: true },
+  { label: 'Focus', id: 'focus', invert: false },
 ];
 
 function Today({ db, setDb }: { db: DB; setDb: (d: DB) => void }) {
@@ -58,28 +59,28 @@ function Today({ db, setDb }: { db: DB; setDb: (d: DB) => void }) {
         <Text style={st.greet}>{greeting()}</Text>
         {n > 0 && (
           <View style={st.chip}>
-            <Text style={st.chipTxt}>{n} {n === 1 ? 'dan' : 'dana'} zaredom</Text>
+            <Text style={st.chipTxt}>{n} {n === 1 ? 'day' : 'days'} in a row</Text>
           </View>
         )}
       </View>
 
       {!a ? (
         <Card>
-          <Text style={st.big}>Kako je prošao dan?</Text>
-          <Text style={s.mute}>{QUESTIONS.length} pitanja, jedno po jedno. Samo biraš odgovor.</Text>
+          <Text style={st.big}>How was your day?</Text>
+          <Text style={s.mute}>{QUESTIONS.length} questions, one at a time. Just pick an answer.</Text>
           <Pressable style={[s.btn, { backgroundColor: C.accent, marginTop: 20, flex: 0 }]} onPress={() => { tap(); setChecking(true); }}>
-            <Text style={s.btnTxt}>Započni unos</Text>
+            <Text style={s.btnTxt}>Start check-in</Text>
           </Pressable>
         </Card>
       ) : (
         <Card>
           <View style={st.sleepRow}>
-            <Text style={[st.bigNum, { color: sectionColor('Spavanje') }]}>{hours !== null ? `${hours} h` : '–'}</Text>
-            <Text style={s.mute}>sna</Text>
+            <Text style={[st.bigNum, { color: sectionColor('Sleep') }]}>{hours !== null ? `${hours} h` : '–'}</Text>
+            <Text style={s.mute}>slept</Text>
           </View>
           {METERS.map((m) => {
             const v = num(a[m.id]);
-            const color = sectionColor(m.section);
+            const color = v !== null ? scaleColor(v, m.invert) : C.line;
             return (
               <View key={m.id} style={st.meter}>
                 <Text style={st.meterLabel}>{m.label}</Text>
@@ -89,7 +90,7 @@ function Today({ db, setDb }: { db: DB; setDb: (d: DB) => void }) {
             );
           })}
           <Pressable style={[s.btn, f2.ghost, { marginTop: 18, flex: 0 }]} onPress={() => { tap(); setChecking(true); }}>
-            <Text style={f2.ghostTxt}>Uredi unos</Text>
+            <Text style={f2.ghostTxt}>Edit entry</Text>
           </Pressable>
         </Card>
       )}
@@ -98,8 +99,8 @@ function Today({ db, setDb }: { db: DB; setDb: (d: DB) => void }) {
 }
 
 // 14 stupaca, najstariji lijevo. Dodir na stupac odabire dan.
-function MiniBars({ label, unit = '', color, max, days, values, sel, onSel }: {
-  label: string; unit?: string; color: string; max: number; days: string[];
+function MiniBars({ label, unit = '', colorOf, max, days, values, sel, onSel }: {
+  label: string; unit?: string; colorOf: (v: number) => string; max: number; days: string[];
   values: (number | null)[]; sel: string; onSel: (d: string) => void;
 }) {
   const si = days.indexOf(sel);
@@ -108,7 +109,7 @@ function MiniBars({ label, unit = '', color, max, days, values, sel, onSel }: {
     <View style={{ marginBottom: 20 }}>
       <View style={st.chartHead}>
         <Text style={st.chartLabel}>{label}</Text>
-        <Text style={[st.chartVal, { color }]}>{sv !== null ? `${sv}${unit}` : '–'}</Text>
+        <Text style={[st.chartVal, { color: sv !== null ? colorOf(sv) : C.mute }]}>{sv !== null ? `${sv}${unit}` : '–'}</Text>
       </View>
       <View style={st.bars}>
         {days.map((d, i) => {
@@ -119,7 +120,7 @@ function MiniBars({ label, unit = '', color, max, days, values, sel, onSel }: {
               {v === null ? (
                 <View style={[st.dot, on && { backgroundColor: C.mute }]} />
               ) : (
-                <View style={{ width: '100%', borderRadius: 5, height: `${Math.max(6, Math.min(100, (v / max) * 100))}%`, backgroundColor: on ? color : color + '66' }} />
+                <View style={{ width: '100%', borderRadius: 5, height: `${Math.max(6, Math.min(100, (v / max) * 100))}%`, backgroundColor: on ? colorOf(v) : colorOf(v) + '88' }} />
               )}
             </Pressable>
           );
@@ -138,21 +139,21 @@ function History({ db }: { db: DB }) {
     days.map((d) => { const a = answersOf(d); return a ? get(a) : null; });
 
   const charts = [
-    { label: 'Sati sna', unit: ' h', color: sectionColor('Spavanje'), max: 10, values: series((a) => sleepHours(a.sleep_asleep, a.sleep_wake)) },
-    { label: 'Raspoloženje', unit: '', color: sectionColor('Psiha'), max: 10, values: series((a) => num(a.mood)) },
-    { label: 'Stres', unit: '', color: '#7A3FB0', max: 10, values: series((a) => num(a.stress)) },
-    { label: 'Umor', unit: '', color: sectionColor('Tijelo'), max: 10, values: series((a) => num(a.fatigue)) },
+    { label: 'Hours of sleep', unit: ' h', colorOf: () => sectionColor('Sleep'), max: 10, values: series((a) => sleepHours(a.sleep_asleep, a.sleep_wake)) },
+    { label: 'Mood', unit: '', colorOf: (v: number) => scaleColor(v), max: 10, values: series((a) => num(a.mood)) },
+    { label: 'Stress', unit: '', colorOf: (v: number) => scaleColor(v, true), max: 10, values: series((a) => num(a.stress)) },
+    { label: 'Tiredness', unit: '', colorOf: (v: number) => scaleColor(v, true), max: 10, values: series((a) => num(a.fatigue)) },
   ];
   const selAnswers = answersOf(sel);
 
   return (
     <>
-      <Card title="Zadnjih 14 dana">
+      <Card title="Last 14 days">
         {charts.map((c) => <MiniBars key={c.label} {...c} days={days} sel={sel} onSel={setSel} />)}
-        <Text style={s.mute}>Dodirni stupac da vidiš taj dan.</Text>
+        <Text style={s.mute}>Tap a bar to see that day.</Text>
       </Card>
       <Card title={longDate(sel)}>
-        {selAnswers ? <Summary answers={selAnswers} /> : <Text style={s.mute}>Nema unosa za taj dan.</Text>}
+        {selAnswers ? <Summary answers={selAnswers} /> : <Text style={s.mute}>No entry for that day.</Text>}
       </Card>
     </>
   );
@@ -170,13 +171,13 @@ export default function App() {
         <View style={st.tabs}>
           {(['today', 'history'] as const).map((t) => (
             <Pressable key={t} onPress={() => { tap(); setTab(t); }} style={[st.tab, tab === t && st.tabOn]}>
-              <Text style={[st.tabTxt, tab === t && { color: C.accent }]}>{t === 'today' ? 'Danas' : 'Povijest'}</Text>
+              <Text style={[st.tabTxt, tab === t && { color: C.accent }]}>{t === 'today' ? 'Today' : 'History'}</Text>
             </Pressable>
           ))}
         </View>
         <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ width: '100%', maxWidth: 720 }}>
-            {!db ? <Text style={s.mute}>Učitavanje…</Text> : tab === 'today' ? <Today db={db} setDb={setDb} /> : <History db={db} />}
+            {!db ? <Text style={s.mute}>Loading…</Text> : tab === 'today' ? <Today db={db} setDb={setDb} /> : <History db={db} />}
           </View>
         </ScrollView>
       </SafeAreaView>

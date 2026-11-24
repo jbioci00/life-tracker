@@ -13,7 +13,7 @@ export default function Summary({ answers }: { answers: Record<string, Answer> }
       {sections.map((sec) => (
         <View key={sec} style={{ marginTop: 14 }}>
           <Text style={{ color: sectionColor(sec), fontWeight: '700', fontSize: 15, marginBottom: 2 }}>{sec}</Text>
-          {sec === 'Spavanje' && hours !== null && <Row label="Sati sna" value={`${hours} h`} />}
+          {sec === 'Sleep' && hours !== null && <Row label="Hours slept" value={`${hours} h`} />}
           {QUESTIONS.filter((q) => q.section === sec).map((q) => (
             <Row key={q.id} label={q.label} value={fmtAnswer(q, answers[q.id])} />
           ))}

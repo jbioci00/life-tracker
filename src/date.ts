@@ -11,14 +11,14 @@ export const daysBack = (n: number): string[] =>
     return localDay(d);
   });
 
-const DANI = ['Nedjelja', 'Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota'];
-const MJESECI = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-// "Ponedjeljak, 24. studenoga" iz 'YYYY-MM-DD'
+// "Monday, November 24" iz 'YYYY-MM-DD'
 export const longDate = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
-  return `${DANI[new Date(y, m - 1, d).getDay()]}, ${d}. ${MJESECI[m - 1]}`;
+  return `${DAYS[new Date(y, m - 1, d).getDay()]}, ${MONTHS[m - 1]} ${d}`;
 };
 
 export const greeting = (h: number = new Date().getHours()) =>
-  h < 5 ? 'Dobra noć' : h < 11 ? 'Dobro jutro' : h < 18 ? 'Dobar dan' : 'Dobra večer';
+  h < 5 ? 'Hello' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';

@@ -4,10 +4,9 @@ import { QUESTIONS } from './questions';
 import Summary from './Summary';
 import { success, tap } from './haptics';
 import type { Answer } from './types';
-import { C, Card, Scale, Stepper, s, sectionColor } from './ui';
+import { C, Card, Scale, Stepper, TimeStepper, s, sectionColor } from './ui';
 
 type Answers = Record<string, Answer>;
-const pad = (n: number) => String(n).padStart(2, '0');
 const sections = Array.from(new Set(QUESTIONS.map((q) => q.section)));
 
 // Traka napretka podijeljena po sekcijama, svaka u svojoj boji
@@ -50,12 +49,12 @@ export default function Checkin({ initial, onSave, onCancel }: {
 
   if (i >= total) {
     return (
-      <Card title="Pregled unosa">
+      <Card title="Review entry">
         <Summary answers={answers} />
         <View style={[s.row, { marginTop: 20 }]}>
-          <Pressable style={[s.btn, f.ghost]} onPress={() => setI(total - 1)}><Text style={f.ghostTxt}>Natrag</Text></Pressable>
+          <Pressable style={[s.btn, f.ghost]} onPress={() => setI(total - 1)}><Text style={f.ghostTxt}>Back</Text></Pressable>
           <Pressable style={[s.btn, { backgroundColor: C.accent }]} onPress={() => { success(); onSave(answers); }}>
-            <Text style={s.btnTxt}>Spremi unos</Text>
+            <Text style={s.btnTxt}>Save entry</Text>
           </Pressable>
         </View>
       </Card>
@@ -83,8 +82,9 @@ export default function Checkin({ initial, onSave, onCancel }: {
     if (!answered && q.type === 'time') set(q.id, q.defaultTime ?? '12:00');
     setI((n) => n + 1);
   };
-  const nextLabel = !answered && (q.type === 'scale' || q.type === 'yesno' || q.type === 'text') ? 'Preskoči' : 'Dalje';
-  const [hh, mm] = (typeof v === 'string' ? v : q.defaultTime ?? '12:00').split(':').map(Number);
+  const nextLabel = !answered && (q.type === 'scale' || q.type === 'yesno' || q.type === 'text') ? 'Skip' : 'Next';
+  const timeVal = typeof v === 'string' ? v : q.defaultTime ?? '12:00';
+  const hour = Number(timeVal.split(':')[0]);
 
   return (
     <View style={[s.card, f.card]}>
@@ -99,7 +99,7 @@ export default function Checkin({ initial, onSave, onCancel }: {
 
         <View style={{ marginTop: 24 }}>
           {q.type === 'scale' && (
-            <Scale color={color} value={typeof v === 'number' ? v : null} onChange={(n) => (n === null ? set(q.id, null) : pick(n))} />
+            <Scale invert={q.invert} value={typeof v === 'number' ? v : null} onChange={(n) => (n === null ? set(q.id, null) : pick(n))} />
           )}
           {q.type === 'yesno' && (
             <View style={s.row}>
@@ -108,7 +108,7 @@ export default function Checkin({ initial, onSave, onCancel }: {
                   key={String(b)}
                   onPress={() => { tap(); pick(b); }}
                   style={({ pressed }) => [s.btn, f.yn, v === b && { backgroundColor: color, borderColor: color }, pressed && { transform: [{ scale: 0.96 }] }]}>
-                  <Text style={[f.ynTxt, v === b && { color: '#fff' }]}>{b ? 'Da' : 'Ne'}</Text>
+                  <Text style={[f.ynTxt, v === b && { color: '#fff' }]}>{b ? 'Yes' : 'No'}</Text>
                 </Pressable>
               ))}
             </View>
@@ -117,18 +117,18 @@ export default function Checkin({ initial, onSave, onCancel }: {
             <Stepper value={typeof v === 'number' ? v : 0} step={q.type === 'hours' ? 0.5 : 1} max={q.max ?? 99} onChange={(n) => set(q.id, n)} />
           )}
           {q.type === 'time' && (
-            <View style={s.row}>
-              <Stepper value={hh} max={23} format={pad} onChange={(n) => set(q.id, `${pad(n)}:${pad(mm)}`)} />
-              <Text style={s.stepVal}>:</Text>
-              <Stepper value={mm} step={5} max={55} format={pad} onChange={(n) => set(q.id, `${pad(hh)}:${pad(n)}`)} />
-            </View>
+            <TimeStepper
+              value={timeVal}
+              onChange={(t) => set(q.id, t)}
+              note={q.id === 'sleep_asleep' && hour < 6 ? 'After midnight' : undefined}
+            />
           )}
           {q.type === 'text' && (
             <TextInput
               multiline
               value={typeof v === 'string' ? v : ''}
               onChangeText={(t) => set(q.id, t)}
-              placeholder="Piši što želiš"
+              placeholder="Write whatever you like"
               placeholderTextColor={C.mute}
               style={[s.input, { minHeight: 120, textAlignVertical: 'top' }]}
             />
@@ -137,7 +137,7 @@ export default function Checkin({ initial, onSave, onCancel }: {
       </Animated.View>
 
       <View style={[s.row, { marginTop: 24 }]}>
-        <Pressable style={[s.btn, f.ghost]} onPress={back}><Text style={f.ghostTxt}>Natrag</Text></Pressable>
+        <Pressable style={[s.btn, f.ghost]} onPress={back}><Text style={f.ghostTxt}>Back</Text></Pressable>
         <Pressable style={[s.btn, { backgroundColor: color }]} onPress={advance}><Text style={s.btnTxt}>{nextLabel}</Text></Pressable>
       </View>
     </View>
