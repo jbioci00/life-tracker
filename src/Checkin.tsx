@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { QUESTIONS } from './questions';
+import type { Question } from './questions';
 import Summary from './Summary';
 import { success, tap } from './haptics';
 import type { Answer } from './types';
-import { C, Card, Scale, Stepper, TimeStepper, s, sectionColor } from './ui';
+import { C, Card, NumberStepper, ScoreSlider, Stepper, TimeStepper, s, sectionColor } from './ui';
 
 type Answers = Record<string, Answer>;
-const sections = Array.from(new Set(QUESTIONS.map((q) => q.section)));
 
 // Traka napretka podijeljena po sekcijama, svaka u svojoj boji
-function Progress({ i }: { i: number }) {
+function Progress({ i, questions }: { i: number; questions: Question[] }) {
+  const sections = Array.from(new Set(questions.map((q) => q.section)));
   let start = 0;
   return (
     <View style={f.segs}>
       {sections.map((name) => {
-        const count = QUESTIONS.filter((q) => q.section === name).length;
+        const count = questions.filter((q) => q.section === name).length;
         const from = start;
         start += count;
         const fill = Math.max(0, Math.min(1, (i - from) / count));
@@ -29,12 +29,12 @@ function Progress({ i }: { i: number }) {
   );
 }
 
-export default function Checkin({ initial, onSave, onCancel }: {
-  initial: Answers; onSave: (a: Answers) => void; onCancel: () => void;
+export default function Checkin({ questions, initial, defaults = {}, onSave, onCancel }: {
+  questions: Question[]; initial: Answers; defaults?: Answers; onSave: (a: Answers) => void; onCancel: () => void;
 }) {
   const [answers, setAnswers] = useState<Answers>(initial);
   const [i, setI] = useState(0);
-  const total = QUESTIONS.length;
+  const total = questions.length;
   const anim = useRef(new Animated.Value(0)).current;
   const lock = useRef(false);
 
@@ -61,7 +61,7 @@ export default function Checkin({ initial, onSave, onCancel }: {
     );
   }
 
-  const q = QUESTIONS[i];
+  const q = questions[i];
   const color = sectionColor(q.section);
   const v = answers[q.id];
   const answered = v !== undefined && v !== null && v !== '';
@@ -82,13 +82,15 @@ export default function Checkin({ initial, onSave, onCancel }: {
     if (!answered && q.type === 'time') set(q.id, q.defaultTime ?? '12:00');
     setI((n) => n + 1);
   };
-  const nextLabel = !answered && (q.type === 'scale' || q.type === 'yesno' || q.type === 'text') ? 'Skip' : 'Next';
+  const nextLabel = !answered && (q.type === 'scale' || q.type === 'yesno' || q.type === 'text' || q.type === 'number') ? 'Skip' : 'Next';
   const timeVal = typeof v === 'string' ? v : q.defaultTime ?? '12:00';
   const hour = Number(timeVal.split(':')[0]);
+  const dflt = defaults[q.id];
+  const numVal = typeof v === 'number' ? v : typeof dflt === 'number' ? dflt : q.defaultNum ?? 0;
 
   return (
     <View style={[s.card, f.card]}>
-      <Progress i={i} />
+      <Progress i={i} questions={questions} />
       <Animated.View style={{ flex: 1, opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
         <View style={f.head}>
           <Text style={[f.section, { color }]}>{q.section}</Text>
@@ -99,7 +101,7 @@ export default function Checkin({ initial, onSave, onCancel }: {
 
         <View style={{ marginTop: 24 }}>
           {q.type === 'scale' && (
-            <Scale invert={q.invert} value={typeof v === 'number' ? v : null} onChange={(n) => (n === null ? set(q.id, null) : pick(n))} />
+            <ScoreSlider invert={q.invert} value={typeof v === 'number' ? v : null} onChange={(n) => set(q.id, n)} />
           )}
           {q.type === 'yesno' && (
             <View style={s.row}>
@@ -123,12 +125,22 @@ export default function Checkin({ initial, onSave, onCancel }: {
               note={q.id === 'sleep_asleep' && hour < 6 ? 'After midnight' : undefined}
             />
           )}
+          {q.type === 'number' && (
+            <View>
+              <NumberStepper value={numVal} unit={q.unit} min={q.min} max={q.max} onChange={(n) => set(q.id, n)} />
+              {!answered && (
+                <Pressable style={[s.btn, f.ghost, { flex: 0, marginTop: 14 }]} onPress={() => { tap(); set(q.id, numVal); }}>
+                  <Text style={f.ghostTxt}>Use {numVal.toFixed(1)} {q.unit ?? ''}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           {q.type === 'text' && (
             <TextInput
               multiline
               value={typeof v === 'string' ? v : ''}
               onChangeText={(t) => set(q.id, t)}
-              placeholder="Write whatever you like"
+              placeholder="Write whatever you like (tap the mic on your keyboard to dictate)"
               placeholderTextColor={C.mute}
               style={[s.input, { minHeight: 120, textAlignVertical: 'top' }]}
             />

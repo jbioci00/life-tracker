@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DEFAULT_SETTINGS } from '../plan';
 import type { DB } from '../types';
 
 // Cijela aplikacija ovisi samo o ovom sučelju. Kasnije se AsyncStorage
@@ -11,8 +12,9 @@ export interface Storage {
 const KEY = 'tracker-db-v1';
 
 export const emptyDB = (): DB => ({
-  version: 5,
+  version: 6,
   entries: [],
+  settings: { ...DEFAULT_SETTINGS },
 });
 
 // v1: ljestvica 1-5 (0 = nije uneseno)
@@ -20,6 +22,7 @@ export const emptyDB = (): DB => ({
 // v3: ljestvica 1-10 (null = nije uneseno)
 // v4: dodani dnevni unosi (entries) temeljeni na pitanjima
 // v5: stress/fatigue -> calm/energy (10 = uvijek dobro)
+// v6: postavke (odabrana pitanja, radni dani, dan vaganja, preskakanja)
 function migrate(raw: any): DB {
   let db = raw;
   if (db.version === 1) {
@@ -44,7 +47,7 @@ function migrate(raw: any): DB {
     db = { ...db, version: 5, entries: [] };
   }
   if (db.version === 4) {
-    // v5: stres/umor okrenuti u calm/energy (10 = dobro)
+    // stres/umor okrenuti u calm/energy (10 = dobro)
     const flip = (v: any) => (typeof v === 'number' ? 11 - v : v);
     db = {
       ...db,
@@ -58,6 +61,13 @@ function migrate(raw: any): DB {
       }),
     };
   }
+  if (db.version === 5) {
+    // Postojeći korisnici zadržavaju sva pitanja i preskaču odabir profila
+    const used = Array.isArray(db.entries) && db.entries.length > 0;
+    db = { version: 6, entries: db.entries ?? [], settings: { ...DEFAULT_SETTINGS, onboarded: used } };
+  }
+  // Zaštita ako u spremljenim postavkama nešto nedostaje
+  db.settings = { ...DEFAULT_SETTINGS, ...(db.settings ?? {}) };
   return db as DB;
 }
 

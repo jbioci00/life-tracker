@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Summary from './Summary';
+import WeightCard from './WeightCard';
 import { daysBack, localDay, longDate } from './date';
 import { tap } from './haptics';
 import { CATS, CAT_LABEL, avg, dayScore, sectionScore } from './score';
@@ -55,6 +56,8 @@ export default function Dashboard({ db, onEdit }: { db: DB; onEdit: (day: string
           </View>
         ))}
       </View>
+
+      <WeightCard db={db} />
 
       <Card title="Last 14 days">
         {CATS.map((c) => (

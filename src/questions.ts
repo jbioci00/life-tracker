@@ -1,6 +1,6 @@
 import type { Answer } from './types';
 
-export type QType = 'scale' | 'yesno' | 'count' | 'hours' | 'time' | 'text';
+export type QType = 'scale' | 'yesno' | 'count' | 'hours' | 'time' | 'number' | 'text';
 
 export type Question = {
   id: string; // ključ pod kojim se odgovor sprema (ne mijenjati)
@@ -11,6 +11,9 @@ export type Question = {
   hint?: string;
   max?: number;
   defaultTime?: string;
+  unit?: string; // za tip 'number', npr. 'kg'
+  min?: number;
+  defaultNum?: number; // početna vrijednost kad nema prethodnog unosa
   invert?: boolean; // true kad je visoka vrijednost loša (stres, umor): boje se okreću
 };
 
@@ -20,10 +23,11 @@ export const QUESTIONS: Question[] = [
   { id: 'sleep_wake', section: 'Sleep', label: 'Woke up', text: 'What time did you wake up?', type: 'time', defaultTime: '07:00' },
   { id: 'rested', section: 'Sleep', label: 'Rested', text: 'How rested did you feel when you woke up?', type: 'scale', hint: '1 exhausted, 10 fully rested' },
 
+  { id: 'weight', section: 'Body', label: 'Weight', text: 'What is your weight today?', type: 'number', unit: 'kg', min: 30, max: 250, defaultNum: 75, hint: 'Optional. Morning, before eating, is the most comparable.' },
   { id: 'workout', section: 'Body', label: 'Workout', text: 'How was your workout today?', type: 'scale', hint: '1 poor, 10 great. Skip if it was a rest day.' },
   { id: 'walk', section: 'Body', label: 'Walking', text: 'How much did you walk today?', type: 'scale', hint: '1 barely at all, 10 a lot' },
   { id: 'water', section: 'Body', label: 'Water', text: 'How much water did you drink?', type: 'scale', hint: '1 very little, 10 more than enough' },
-    { id: 'outside', section: 'Body', label: 'Outside', text: 'How much time did you spend outside in daylight?', type: 'scale', hint: '1 none, 10 a lot' },
+  { id: 'outside', section: 'Body', label: 'Outside', text: 'How much time did you spend outside in daylight?', type: 'scale', hint: '1 none, 10 a lot' },
   { id: 'food', section: 'Body', label: 'Food', text: 'How was your eating today?', type: 'scale', hint: '1 very poor, 10 excellent' },
   { id: 'energy', section: 'Body', label: 'Energy', text: 'How energetic were you today?', type: 'scale', hint: '1 completely drained, 10 full of energy' },
 
@@ -59,6 +63,7 @@ export function fmtAnswer(q: Question, v: Answer | undefined): string {
   if (v === null || v === undefined || v === '') return '–';
   if (q.type === 'yesno') return v ? 'Yes' : 'No';
   if (q.type === 'hours') return `${v} h`;
+  if (q.type === 'number') return `${v}${q.unit ? ' ' + q.unit : ''}`;
   if (q.type === 'scale') return `${v}/10`;
   return String(v);
 }
