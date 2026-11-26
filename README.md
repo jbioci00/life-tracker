@@ -13,14 +13,7 @@ All data stays on your device.
   <img src="docs/screenshots/history.PNG" width="23%" alt="History" />
   <img src="docs/screenshots/insights.PNG" width="23%" alt="Insights" />
   <img src="docs/screenshots/settings.PNG" width="23%" alt="Settings" />
-</p>## Screenshots
 
-<p align="center">
-  <img src="docs/screenshots/home.PNG" width="23%" alt="Home" />
-  <img src="docs/screenshots/history.PNG" width="23%" alt="History" />
-  <img src="docs/screenshots/insights.PNG" width="23%" alt="Insights" />
-  <img src="docs/screenshots/settings.PNG" width="23%" alt="Settings" />
-</p>
 ## Features
 
 - **Check-in, one question at a time** with an interactive 1-10 slider (colour and haptic feedback on every step)
