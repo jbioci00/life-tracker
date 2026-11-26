@@ -9,17 +9,17 @@ All data stays on your device.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="23%" alt="Home" />
-  <img src="docs/screenshots/history.png" width="23%" alt="History" />
-  <img src="docs/screenshots/insights.png" width="23%" alt="Insights" />
-  <img src="docs/screenshots/settings.png" width="23%" alt="Settings" />
+  <img src="docs/screenshots/home.PNG" width="23%" alt="Home" />
+  <img src="docs/screenshots/history.PNG" width="23%" alt="History" />
+  <img src="docs/screenshots/insights.PNG" width="23%" alt="Insights" />
+  <img src="docs/screenshots/settings.PNG" width="23%" alt="Settings" />
 </p>## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="23%" alt="Home" />
-  <img src="docs/screenshots/history.png" width="23%" alt="History" />
-  <img src="docs/screenshots/insights.png" width="23%" alt="Insights" />
-  <img src="docs/screenshots/settings.png" width="23%" alt="Settings" />
+  <img src="docs/screenshots/home.PNG" width="23%" alt="Home" />
+  <img src="docs/screenshots/history.PNG" width="23%" alt="History" />
+  <img src="docs/screenshots/insights.PNG" width="23%" alt="Insights" />
+  <img src="docs/screenshots/settings.PNG" width="23%" alt="Settings" />
 </p>
 ## Features
 
@@ -86,6 +86,4 @@ Continuous integration runs the type check and the tests on every push and pull 
 - [ ] Optional sync backend (REST API + PostgreSQL)
 - [ ] Goals and streak rewards
 
-## License
 
-MIT (see `LICENSE`).
