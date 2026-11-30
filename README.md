@@ -13,6 +13,7 @@ All data stays on your device.
   <img src="docs/screenshots/history.PNG" width="23%" alt="History" />
   <img src="docs/screenshots/insights.PNG" width="23%" alt="Insights" />
   <img src="docs/screenshots/settings.PNG" width="23%" alt="Settings" />
+</p>
 
 ## Features
 
